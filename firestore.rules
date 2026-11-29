@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== 1) WHO MAY USE THIS APP
+    // Empty list [] = ANYONE with a verified email (Google, or email + password after clicking the verification link) can sign in.
+    // To restrict the app to specific people, write their emails in lowercase, e.g. ['me@gmail.com', 'friend@gmail.com'],
+    // then run:  firebase deploy --only firestore:rules
+    function emails() { return []; }
+
+    function ok() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (emails().size() == 0 || request.auth.token.email.lower() in emails());
+    }
+    function roomData(rid) { return get(/databases/$(database)/documents/rooms/$(rid)).data; }
+    function isOwner(rid)  { return ok() && roomData(rid).ownerUid == request.auth.uid; }
+    function isMember(rid) { return ok() && exists(/databases/$(database)/documents/rooms/$(rid)/members/$(request.auth.uid)); }
+    function isBanned(rid) { return exists(/databases/$(database)/documents/rooms/$(rid)/banned/$(request.auth.uid)); }
+    function in3days(t) { return t is timestamp && t > request.time + duration.value(2, 'd') && t < request.time + duration.value(4, 'd'); }
+
+    function validFile(f) {   // a file message: only a small description. The file itself is stored as pieces under .../chunks
+      return f is map && f.keys().hasOnly(['name', 'size', 'type', 'chunks', 'thumb'])
+        && f.name is string && f.name.size() > 0 && f.name.size() <= 120
+        && f.size is int && f.size > 0 && f.size <= 4500000
+        && f.type is string && f.type.size() <= 100
+        && f.chunks is int && f.chunks >= 1 && f.chunks <= 10
+        && (!('thumb' in f) || (f.thumb is string && f.thumb.size() <= 30000));
+    }
+
+    // ----- a person's own list of rooms
+    match /users/{uid} {
+      allow read: if ok() && request.auth.uid == uid;
+      allow create, update: if ok() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['rooms'])
+        && request.resource.data.rooms is list && request.resource.data.rooms.size() <= 50;
+    }
+
+    match /rooms/{rid} {
+      allow get: if ok();                                                   // by id (invite links)
+      allow list: if ok() && resource.data.type in ['public', 'private'];  // invite-only rooms are never listed
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['name', 'type', 'ownerUid', 'created'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.type in ['public', 'private', 'invite']
+        && request.resource.data.created == request.time;
+      allow update: if false;
+      allow delete: if isOwner(rid);                                        // admin only
+
+      // ----- room password / invite code: only the admin can read or change it
+      match /secret/{d} {
+        allow read, delete: if isOwner(rid) && d == 'code';
+        allow create, update: if isOwner(rid) && d == 'code'
+          && request.resource.data.keys().hasOnly(['v'])
+          && request.resource.data.v is string && request.resource.data.v.size() >= 8 && request.resource.data.v.size() <= 64;
+      }
+
+      // ----- members. Joining a private/invite room needs the right code; the check happens HERE, in the rules.
+      match /members/{u} {
+        allow get: if ok() && (request.auth.uid == u || isMember(rid));
+        allow list: if isMember(rid);
+        allow create: if ok() && request.auth.uid == u && !isBanned(rid)
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt', 'code'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24
+          && request.resource.data.joinedAt == request.time
+          && ( roomData(rid).ownerUid == u
+               || roomData(rid).type == 'public'
+               || ( request.resource.data.code is string
+                    && request.resource.data.code == get(/databases/$(database)/documents/rooms/$(rid)/secret/code).data.v ) );
+        // after joining, the client removes its copy of the code
+        allow update: if ok() && request.auth.uid == u
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
+          && !('code' in request.resource.data);
+        allow delete: if ok() && (request.auth.uid == u || isOwner(rid));   // leave, or removed by the admin
+      }
+
+      // ----- people the admin removed (they cannot join again)
+      match /banned/{u} {
+        allow read, delete: if isOwner(rid);
+        allow create, update: if isOwner(rid)
+          && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24;
+      }
+
+      // ----- messages
+      match /msgs/{mid} {
+        allow read: if isMember(rid);
+        allow create: if isMember(rid)
+          && request.resource.data.keys().hasOnly(['uid', 'dev', 'from', 'text', 'file', 'at', 'starred', 'exp'])
+          && request.resource.data.uid == request.auth.uid                    // you can only write as yourself
+          && request.resource.data.dev is string && request.resource.data.dev.size() <= 40
+          && request.resource.data.from is string && request.resource.data.from.size() <= 24
+          && ( ( !('file' in request.resource.data) && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 20000 )
+            || ( !('text' in request.resource.data) && validFile(request.resource.data.file) ) )   // a text message OR a file message
+          && request.resource.data.at == request.time
+          && request.resource.data.starred == false
+          && in3days(request.resource.data.exp);                              // unstarred messages expire after 3 days
+        // star / un-star only (starred = no expiry = kept forever)
+        allow update: if isMember(rid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['starred', 'exp'])
+          && request.resource.data.starred is bool
+          && ( (request.resource.data.starred == true && !('exp' in request.resource.data))
+            || (request.resource.data.starred == false && in3days(request.resource.data.exp)) );
+        allow delete: if isMember(rid) && (resource.data.uid == request.auth.uid || isOwner(rid));   // own message, or admin
+
+        // ----- the pieces of an uploaded file (base64 text, max ~450 KB each)
+        match /chunks/{n} {
+          allow read: if isMember(rid);
+          allow create: if isMember(rid)
+            && request.resource.data.keys().hasOnly(['uid', 'd', 'exp'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.d is string && request.resource.data.d.size() > 0 && request.resource.data.d.size() <= 600000
+            && in3days(request.resource.data.exp);
+          // star / un-star (the pieces follow their message). A piece may lose its expiry only if its message is starred.
+          allow update: if isMember(rid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['exp'])
+            && ( ('exp' in request.resource.data)
+                 ? in3days(request.resource.data.exp)
+                 : getAfter(/databases/$(database)/documents/rooms/$(rid)/msgs/$(mid)).data.starred == true );
+          allow delete: if isMember(rid) && (resource.data.uid == request.auth.uid || isOwner(rid));
+        }
+      }
+    }
+  }
+}

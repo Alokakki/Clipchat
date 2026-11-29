@@ -1,0 +1,16 @@
+CLIPCHAT on Firebase only (Spark = free plan, no server)
+
+1. Firebase console: create project. Build > Authentication > enable Google (and Email/Password if you want people to sign up with email).
+   Build > Firestore Database > Create (production mode, region Mumbai).
+   Project settings > Your apps > Web (</>) > copy config into public/config.js
+2. Anyone with a verified email can use the app (emails() in firestore.rules is empty).
+   To restrict it later, list emails there and run: firebase deploy --only firestore:rules
+3. Edit .firebaserc: replace YOUR_PROJECT_ID.
+4. In a terminal inside this folder:
+     npm install -g firebase-tools
+     firebase login
+     firebase deploy
+5. Firestore > Time-to-live (TTL) > create TWO policies (field  exp  for both):
+     collection group  msgs   and   collection group  chunks   (file pieces)
+6. Open https://YOUR_PROJECT_ID.web.app  (same URL on every device).
+   Add ?selftest to the URL once after login to run the built-in security check.

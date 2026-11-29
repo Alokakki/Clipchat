@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161a">
+<script src="theme.js"></script>
+<title>ClipChat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --or: #66737f; --or-d: #56626d; --or-soft: #e9edf0; --accent-text: #4d5b68;
+    --shell: #12161a; --panel: #fff; --text: #1a2026; --muted: #6b7680; --line: #e3e7ea;
+    --s2: #f1f4f6; --input-line: #d3d9de;
+    --green: #1f9d63; --amber: #c47f00; --violet: #7a4ddb; --red: #d93025;
+    --b-public: #dff5ea; --b-private: #fff0cf; --b-invite: #ece4fb;
+    --toast-bg: #1a2026; --toast-text: #fff; color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    --panel: #1b2127; --text: #e8edf1; --muted: #96a3ae; --line: #2c353d; --s2: #242c33; --input-line: #3a454e;
+    --or-soft: #2a333b; --accent-text: #a9bccd;
+    --green: #4cc790; --amber: #f0b44a; --violet: #ad90f2; --red: #ff7a6e;
+    --b-public: #163a2d; --b-private: #3d3116; --b-invite: #2b2250;
+    --toast-bg: #e8edf1; --toast-text: #1a2026; color-scheme: dark;
+  }
+  input, textarea { color: var(--text); }
+  ::placeholder { color: var(--muted); opacity: .85; }
+  html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after { transition: background-color .4s ease, color .4s ease, border-color .4s ease !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(root) { z-index: 1; } ::view-transition-new(root) { z-index: 2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.4 "Onest", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--shell); overflow: hidden; }
+  button { font: inherit; cursor: pointer; }
+  svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+  .hidden { display: none !important; }
+  :focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
+
+  #app { height: 100dvh; display: grid; grid-template-columns: 310px 1fr; padding: 12px 12px 12px 0; }
+  #side { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 0; color: #e6ebf0; }
+  #pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-radius: 28px; overflow: hidden; position: relative; }
+
+  .brand { display: flex; align-items: center; gap: 12px; padding: 6px 8px 16px; font-size: 27px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+  .brand i { width: 46px; height: 46px; border-radius: 14px; background: var(--or); display: grid; place-items: center; }
+  .brand i svg { width: 26px; height: 26px; color: #fff; }
+  .brand b { color: #9fb0bf; }
+  .nav { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; background: transparent; color: #e6ebf0; font-weight: 600; font-size: 17px; border-radius: 14px; text-align: left; }
+  .nav svg { width: 24px; height: 24px; color: #a7b2bc; }
+  .nav:hover { background: rgba(255,255,255,.07); }
+  .search { padding: 8px 0 4px; }
+  .search input { width: 100%; font: inherit; padding: 11px 16px; border: 0; border-radius: 14px; background: rgba(255,255,255,.07); color: #fff; outline: 0; }
+  .search input:focus { box-shadow: 0 0 0 2px var(--or); }
+  .search ::placeholder { color: #97a3ae; }
+  .lbl { padding: 14px 10px 6px; color: #97a3ae; font-size: 15px; }
+
+  #rooms { flex: 1; overflow-y: auto; margin: 0 -4px; padding: 0 4px 8px; }
+  .row { display: flex; gap: 12px; padding: 8px 10px; align-items: center; cursor: pointer; border-radius: 16px; margin-bottom: 2px; }
+  .row:hover { background: rgba(255,255,255,.07); }
+  .row.active { background: var(--or); }
+  .av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; flex: none; }
+  .row .mid { flex: 1; min-width: 0; }
+  .row .top { display: flex; align-items: center; gap: 6px; }
+  .row .nm { font-weight: 600; font-size: 16px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .pv { color: #97a3ae; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .rt { text-align: right; font-size: 11.5px; color: #97a3ae; flex: none; }
+  .row .on { display: inline-block; margin-top: 4px; background: var(--or); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; }
+  .row.active .pv, .row.active .rt { color: rgba(255,255,255,.88); }
+  .row.active .on { background: rgba(0,0,0,.25); }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+  .badge svg { width: 10px; height: 10px; }
+  #side .b-public { background: rgba(76,199,144,.16); color: #6fd9a8; }
+  #side .b-private { background: rgba(240,180,74,.16); color: #f5c366; }
+  #side .b-invite { background: rgba(173,144,242,.18); color: #c3adf6; }
+  .empty-list { padding: 30px 12px; text-align: center; color: #97a3ae; }
+
+  #meBtn { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin: 6px 0; padding: 12px 14px; border: 0; border-radius: 16px; background: rgba(255,255,255,.07); color: #fff; font-weight: 600; font-size: 16px; text-align: left; }
+  #meBtn::before { content: "This device"; font-size: 12px; color: #97a3ae; font-weight: 500; }
+  .set { display: flex; align-items: center; gap: 12px; padding: 10px 6px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.08); }
+  .sav { width: 40px; height: 40px; border-radius: 50%; background: #5f7f9c; color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .set b { display: block; font-size: 16px; color: #fff; } .set small { color: #97a3ae; font-size: 13px; }
+  #themeBtn { position: relative; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #c3ccd4; overflow: hidden; }
+  #themeBtn:hover { background: rgba(255,255,255,.1); }
+  #themeBtn svg { position: absolute; inset: 0; margin: auto; transition: transform .55s cubic-bezier(.34,1.56,.64,1), opacity .35s ease; }
+  #themeBtn .moon { transform: rotate(-110deg) scale(.2); opacity: 0; }
+  html[data-theme="dark"] #themeBtn .sun { transform: rotate(110deg) scale(.2); opacity: 0; }
+  html[data-theme="dark"] #themeBtn .moon { transform: none; opacity: 1; }
+
+  #welcome { margin: auto; text-align: center; color: var(--muted); padding: 24px; max-width: 380px; }
+  #welcome .logo { width: 84px; height: 84px; border-radius: 24px; margin: 0 auto 16px; background: var(--or); display: grid; place-items: center; color: #fff; }
+  #welcome .logo svg { width: 42px; height: 42px; }
+  #welcome h2 { color: var(--text); margin: 0 0 6px; font-size: 24px; letter-spacing: -.01em; }
+
+  #chat { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; }
+  #chat header { display: flex; align-items: center; gap: 14px; padding: 18px 26px 14px; border-bottom: 1px solid var(--line); }
+  #chat header .av { width: 52px; height: 52px; font-size: 20px; }
+  #chat header .t { min-width: 0; max-width: 240px; }
+  #chat header b { display: block; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+  .st small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--s2); font-size: 13px; font-weight: 600; color: var(--muted); flex: none; }
+  .conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e5594a; }
+  .conn.on::before { background: #2ec27e; }
+  .conn::after { content: "Offline"; } .conn.on::after { content: "Online"; }
+  .tabs { display: flex; gap: 4px; padding: 5px; background: var(--s2); border-radius: 18px; margin-right: auto; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-weight: 600; font-size: 16px; }
+  .tab i { font-style: normal; font-size: 13px; padding: 1px 9px; border-radius: 999px; background: var(--line); }
+  .tab.on { background: var(--or); color: #fff; }
+  .tab.on i { background: rgba(0,0,0,.18); }
+  .hbtn { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 50%; display: grid; place-items: center; }
+  .hbtn:hover { background: var(--s2); }
+  #back { display: none; }
+
+  #composer { margin: 18px 26px 6px; padding: 16px 18px; background: var(--s2); border: 1px solid var(--line); border-radius: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  #composer textarea { flex: 1 0 100%; order: -1; min-height: 44px; max-height: 140px; resize: none; border: 0; outline: 0; background: transparent; font: inherit; font-size: 19px; padding: 6px 4px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: var(--panel); color: var(--text); padding: 11px 18px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+  .pill svg { width: 20px; height: 20px; }
+  .pill:hover { background: var(--panel); box-shadow: 0 0 0 1px var(--or); }
+  .pill.go { margin-left: auto; background: var(--or); color: #fff; box-shadow: none; padding: 13px 22px; font-size: 17px; }
+  .pill.go:hover { background: var(--or-d); }
+  .hint { flex: 1 0 100%; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+  .hint svg { width: 18px; height: 18px; color: var(--or); }
+
+  #msgs { flex: 1; overflow-y: auto; padding: 8px 26px 24px; display: flex; flex-direction: column; }
+  #msgs.files .mrow:not(.isfile), #msgs.files .sys { display: none; }
+  .sys { align-self: center; color: var(--muted); font-size: 13px; padding: 16px 0 0; text-align: center; }
+  .mrow { display: flex; align-items: center; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .tile { width: 132px; height: 76px; border-radius: 14px; background: var(--s2); color: var(--muted); display: grid; place-items: center; overflow: hidden; flex: none; }
+  .tile svg { width: 30px; height: 30px; opacity: .6; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+  .tile.ext { background: var(--or-soft); color: var(--accent-text); font-weight: 800; font-size: 20px; text-transform: uppercase; }
+  .body { flex: 1; min-width: 0; }
+  .title { font-weight: 700; font-size: 18px; letter-spacing: -.005em; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .title a { color: var(--accent-text); }
+  .gone { font-style: italic; color: var(--muted); }
+  .meta { color: var(--muted); margin-top: 4px; font-size: 14.5px; }
+  .acts { display: flex; gap: 4px; flex: none; }
+  .act { border: 0; background: transparent; width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; color: var(--muted); text-decoration: none; }
+  .act svg { width: 20px; height: 20px; }
+  .act:hover { background: var(--s2); color: var(--accent-text); }
+  .bubble { padding: 14px 16px; margin: 10px 0 0; border-radius: 14px; background: var(--or-soft); }
+  .bar2 { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .bar2 i { display: block; height: 100%; width: 0; background: var(--or); }
+  #drop { position: absolute; inset: 0; background: rgba(102,115,127,.92); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 700; z-index: 5; }
+
+  #menu { position: absolute; right: 26px; top: 78px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 6px; z-index: 6; min-width: 220px; }
+  #menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: inherit; padding: 10px 12px; border-radius: 9px; }
+  #menu button:hover { background: var(--s2); }
+  #menu .danger { color: var(--red); }
+
+  .modal { position: fixed; inset: 0; background: rgba(8,11,14,.6); display: grid; place-items: center; padding: 16px; z-index: 30; }
+  .card { background: var(--panel); border-radius: 24px; padding: 24px 22px; width: 100%; max-width: 410px; max-height: 92dvh; overflow-y: auto; }
+  .card h3 { margin: 0 0 4px; font-size: 21px; }
+  .card p.sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .card label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .card input[type=text], .card input[type=password] { width: 100%; font: inherit; padding: 11px 14px; border: 1px solid var(--input-line); border-radius: 12px; outline: 0; background: var(--s2); }
+  .card input:focus { border-color: var(--or); box-shadow: 0 0 0 3px rgba(102,115,127,.3); }
+  .types { display: grid; gap: 8px; margin-top: 4px; }
+  .card .type { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+  .type input { margin-top: 3px; accent-color: var(--or); }
+  .type b { display: block; font-size: 14.5px; } .type span { font-size: 12.5px; color: var(--muted); }
+  .type:has(input:checked) { border-color: var(--or); background: var(--or-soft); }
+  .btns { display: flex; gap: 8px; margin-top: 18px; }
+  .btns button { flex: 1; padding: 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; }
+  .btns .main { background: var(--or); border-color: var(--or); color: #fff; }
+  .btns .main:hover { background: var(--or-d); }
+  .err { color: var(--red); font-size: 13px; min-height: 1.2em; margin-top: 8px; }
+
+  #login { background: var(--shell); z-index: 20; }
+  #login .logo { width: 56px; height: 56px; border-radius: 16px; background: var(--or); display: grid; place-items: center; color: #fff; margin-bottom: 14px; }
+  #login .logo svg { width: 30px; height: 30px; }
+  #login .pill { width: 100%; justify-content: center; }
+  #login .or { text-align: center; color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+  #login .lnk { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--accent-text); font-size: 13px; }
+  #outBtn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #c3ccd4; display: grid; place-items: center; }
+  #outBtn:hover { background: rgba(255,255,255,.1); }
+  .set small { display: block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #msgs.starred .mrow:not(.star), #msgs.starred .sys { display: none; }
+  .act.star svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .mrow.star .act.star { color: var(--or); }
+  .mrow.star .act.star svg { fill: currentColor; }
+  @media (max-width: 799px) { .tab { padding: 10px 6px; gap: 6px; font-size: 15px; } }
+  .act.del:hover { color: var(--red); }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .prow .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow button { border: 1px solid var(--line); background: var(--panel); color: var(--red); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+  .prow button.back { color: var(--text); }
+  #viewer { position: fixed; inset: 0; background: rgba(6,9,12,.92); z-index: 40; display: grid; place-items: center; padding: 16px; }
+  #viewer img { max-width: 100%; max-height: 86dvh; border-radius: 8px; }
+  #viewer a { position: absolute; bottom: 20px; color: #fff; background: rgba(255,255,255,.18); padding: 8px 16px; border-radius: 999px; text-decoration: none; }
+  #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 9px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; max-width: 90%; text-align: center; }
+  #toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #toast, #themeBtn svg { transition: none; } }
+
+  @media (max-width: 799px) {
+    #app { grid-template-columns: 1fr; padding: 0; }
+    #app.in-chat #side { display: none; }
+    #app:not(.in-chat) #pane { display: none; }
+    #side { padding-top: calc(10px + env(safe-area-inset-top)); }
+    #pane { border-radius: 0; }
+    #back { display: grid; }
+    #chat header { flex-wrap: wrap; padding: calc(12px + env(safe-area-inset-top)) 14px 10px; gap: 10px; }
+    #chat header .t { flex: 1; max-width: none; }
+    .tabs { order: 5; flex: 1 0 100%; margin: 0; }
+    .tab { flex: 1; justify-content: center; }
+    #composer { margin: 12px 14px 4px; }
+    #msgs { padding: 4px 14px 20px; }
+    .tile { width: 84px; height: 58px; } .mrow { gap: 12px; } .title { font-size: 16px; }
+    #menu { right: 14px; top: 64px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><i><svg viewBox="0 0 24 24"><path d="M19 2h-4.2a3 3 0 0 0-5.6 0H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></svg></i><span>Clip<b>Chat</b></span></div>
+    <button class="nav" id="fab"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>New room</button>
+    <button class="nav" id="inviteBtn"><svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>Join with invite</button>
+    <div class="search"><input id="q" type="search" placeholder="Search rooms" autocomplete="off"></div>
+    <div class="lbl">Rooms</div>
+    <div id="rooms"></div>
+    <button id="meBtn" title="Change your device name"></button>
+    <div class="set">
+      <div class="sav" id="sAv">C</div>
+      <div><b>Settings</b><small id="sMail">Theme, device name</small></div>
+      <button id="themeBtn" title="Switch light / dark theme" aria-label="Switch light or dark theme">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button id="outBtn" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg></button>
+    </div>
+  </aside>
+
+  <main id="pane">
+    <div id="welcome">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M19 2h-4.2a3 3 0 0 0-5.6 0H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></svg></div>
+      <h2>Your clipboard, everywhere</h2>
+      <p>Pick a room on the left, or create your own. Anything you send shows up on every device in the room, with a copy button on each item.</p>
+    </div>
+
+    <section id="chat" class="hidden">
+      <header>
+        <button class="hbtn" id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+        <div class="av" id="hAv"></div>
+        <div class="t"><b id="hName"></b><div class="st"><span class="conn" id="conn"></span><small id="hSub"></small></div></div>
+        <div class="tabs">
+          <button class="tab on" data-t="all">Messages <i id="nAll">0</i></button>
+          <button class="tab" data-t="files">Files <i id="nFiles">0</i></button>
+          <button class="tab" data-t="starred">Starred <i id="nStar">0</i></button>
+        </div>
+        <button class="hbtn" id="menuBtn" aria-label="Room menu"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+      </header>
+      <div id="menu" class="hidden"></div>
+      <div id="composer">
+        <textarea id="input" rows="1" placeholder="Type or paste text to send to every device"></textarea>
+        <button class="pill" id="attach" title="Send a file"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>Upload</button>
+        <button class="pill" id="pasteBtn" title="Paste from clipboard and send"><svg viewBox="0 0 24 24"><path d="M19 2h-4.2a3 3 0 0 0-5.6 0H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></svg>Paste clipboard</button>
+        <button class="pill go" id="sendBtn"><svg viewBox="0 0 24 24"><path d="M1.1 21.8 23 12 1.1 2.2 1 9.8l15.7 2.2L1 14.2z"/></svg>Send</button>
+        <div class="hint"><svg viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg>Everything you send appears instantly on every device in this room.</div>
+      </div>
+      <div id="msgs"></div>
+      <input type="file" id="file" multiple class="hidden">
+      <div id="drop" class="hidden">Drop files to send</div>
+    </section>
+  </main>
+</div>
+
+<div id="viewer" class="hidden"><img alt=""><a download>Download</a></div>
+<div id="login" class="modal"><div class="card">
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M19 2h-4.2a3 3 0 0 0-5.6 0H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></svg></div>
+  <h3>Sign in to ClipChat</h3><p class="sub">Your rooms follow your account on every device.</p>
+  <button class="pill" id="gBtn">Continue with Google</button>
+  <p class="or">or use email</p>
+  <label for="lEmail">Email</label><input type="text" id="lEmail" inputmode="email" autocomplete="email">
+  <label for="lPw">Password</label><input type="password" id="lPw" autocomplete="current-password">
+  <div class="err" id="lerr"></div>
+  <div class="btns"><button class="main" id="inBtn">Sign in</button><button id="upBtn">Create account</button></div>
+  <button class="lnk" id="forgot">Forgot password?</button>
+  <small id="dbg" style="display:block;margin-top:12px;text-align:center;color:var(--muted);font-size:11px;word-break:break-word"></small>
+</div></div>
+<div id="modal" class="modal hidden"><div class="card" id="card"></div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
